@@ -80,12 +80,11 @@ function M.toggle()
 		vim.o.hidden = true
 		local buf = vim.api.nvim_create_buf(false, true)
 		term_bufnr = buf
-		-- termopen must run with the new buffer as current, so the job
-		-- attaches to it
-		local prev = vim.api.nvim_get_current_buf()
-		vim.api.nvim_set_current_buf(buf)
-		vim.fn.termopen(vim.o.shell)
-		vim.api.nvim_set_current_buf(prev)
+		-- Run termopen with `buf` as the target without touching the
+		-- current buffer of any window
+		vim.api.nvim_buf_call(buf, function()
+			vim.fn.termopen(vim.o.shell)
+		end)
 		vim.api.nvim_create_autocmd("TermClose", {
 			buffer = buf,
 			callback = function()
