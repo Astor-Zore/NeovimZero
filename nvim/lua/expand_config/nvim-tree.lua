@@ -19,6 +19,13 @@ require('nvim-tree').setup {
   },
   filters = {
     dotfiles = false, -- 是否隐藏点文件
+    custom = {
+      "prebuilts",
+      "build-app-debug-dsp",
+      "^build$",
+      "__pycache__",
+    },
+    exclude = {},
   },
 }
 

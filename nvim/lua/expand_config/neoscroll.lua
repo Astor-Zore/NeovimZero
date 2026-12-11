@@ -1,7 +1,6 @@
 local neoscroll = require('neoscroll')
 
 -- Remember original window-local options so we can restore them after scrolling.
-local cursorline_orig = true
 local cursorcolumn_orig = true
 
 neoscroll.setup({
@@ -11,16 +10,15 @@ neoscroll.setup({
   respect_scrolloff = false,
   cursor_scrolls_alone = true,
   duration_multiplier = 1.0,
-  easing = 'sine',
+  easing = 'quadratic',
   pre_hook = function()
-    -- Disable expensive highlight recomputation during the animation.
-    cursorline_orig = vim.wo.cursorline
+    -- cursorline is kept ON during scrolling: turning it off makes the
+    -- highlight visibly blink away on every scroll. Only the column line
+    -- (expensive, rarely watched) is disabled during the animation.
     cursorcolumn_orig = vim.wo.cursorcolumn
-    vim.wo.cursorline = false
     vim.wo.cursorcolumn = false
   end,
   post_hook = function()
-    vim.wo.cursorline = cursorline_orig
     vim.wo.cursorcolumn = cursorcolumn_orig
   end,
   performance_mode = false,
@@ -38,10 +36,13 @@ vim.api.nvim_create_user_command(
 )
 
 -- Half-page scroll for fast file navigation (distinct from line-by-line j/k).
+-- Longer duration + quadratic easing: sine decelerates too abruptly at the
+-- end for large distances, which reads as a "jerk". Quadratic starts fast
+-- and eases out gently, closer to a smooth glide.
 vim.api.nvim_create_user_command(
     'ScrollHalfDown',
     function()
-        neoscroll.ctrl_d({ duration = 200, easing = 'sine' })
+        neoscroll.ctrl_d({ duration = 350, easing = 'quadratic' })
     end,
     { nargs = 0, desc = 'Scroll half page down' }
 )
@@ -49,7 +50,7 @@ vim.api.nvim_create_user_command(
 vim.api.nvim_create_user_command(
     'ScrollHalfUp',
     function()
-        neoscroll.ctrl_u({ duration = 200, easing = 'sine' })
+        neoscroll.ctrl_u({ duration = 350, easing = 'quadratic' })
     end,
     { nargs = 0, desc = 'Scroll half page up' }
 )

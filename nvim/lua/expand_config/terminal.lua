@@ -103,29 +103,52 @@ function M.toggle()
 	open_float()
 end
 
--- ===== Drag-to-move: when LeftDrag happens over the floating terminal =====
+-- ===== Drag-to-move: only drags when the press started on the float's =====
+-- ===== border, so clicking inside the terminal still selects text.     =====
 local dragging = false
 local drag_row, drag_col = nil, nil
+local press_on_border = false
+
+-- Is the mouse position on the float's border (not its content area)?
+local function on_float_border(mpos)
+	if not (term_winid and vim.api.nvim_win_is_valid(term_winid)) then
+		return false
+	end
+	if mpos.winid ~= term_winid then
+		return false
+	end
+	-- win_config: row/col are the top-left of the border box; width/height
+	-- include the border. Border = outside the inner text area.
+	local cfg = vim.api.nvim_win_get_config(term_winid)
+	local height = vim.api.nvim_win_get_height(term_winid) -- text rows
+	local width = vim.api.nvim_win_get_width(term_winid) -- text cols
+	-- Position relative to the window's border box (top-left corner)
+	local rel_col = mpos.screencol - cfg.col
+	local rel_row = mpos.screenrow - cfg.row
+	-- Inner text area is inset by 1 from the border box on each side.
+	local in_text = rel_col >= 2 and rel_col <= width + 1
+		and rel_row >= 2 and rel_row <= height + 1
+	return not in_text
+end
+
+vim.keymap.set("n", "<LeftMouse>", function()
+	local mpos = vim.fn.getmousepos()
+	press_on_border = on_float_border(mpos)
+	dragging = false
+	return "<LeftMouse>"
+end, { expr = true, desc = "Begin drag on border press" })
 
 vim.keymap.set("n", "<LeftDrag>", function()
-	local mpos = vim.fn.getmousepos()
+	if not press_on_border then
+		return "<LeftDrag>"
+	end
 	if not (term_winid and vim.api.nvim_win_is_valid(term_winid)) then
 		dragging = false
 		return "<LeftDrag>"
 	end
-	local winid = mpos.winid
-	-- Only start/continue dragging when the mouse is over the float
-	if winid ~= term_winid then
-		if dragging then
-			-- Mouse moved off the float while dragging: keep following
-			winid = term_winid
-		else
-			return "<LeftDrag>"
-		end
-	end
 
-	local config = vim.api.nvim_win_get_config(term_winid)
-	local cur_row, cur_col = config.row, config.col
+	local mpos = vim.fn.getmousepos()
+	local cfg = vim.api.nvim_win_get_config(term_winid)
 
 	if not dragging then
 		dragging = true
@@ -139,15 +162,16 @@ vim.keymap.set("n", "<LeftDrag>", function()
 
 	vim.api.nvim_win_set_config(term_winid, {
 		relative = "editor",
-		row = cur_row + drow,
-		col = cur_col + dcol,
+		row = cfg.row + drow,
+		col = cfg.col + dcol,
 	})
 	return ""
-end, { expr = true, desc = "Drag floating terminal" })
+end, { expr = true, desc = "Drag floating terminal by its border" })
 
 vim.keymap.set("n", "<LeftRelease>", function()
 	dragging = false
-	return ""
+	press_on_border = false
+	return "<LeftRelease>"
 end, { expr = true })
 
 vim.api.nvim_create_user_command("TermToggle", M.toggle, {

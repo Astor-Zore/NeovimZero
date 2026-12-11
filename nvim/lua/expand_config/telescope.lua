@@ -102,8 +102,13 @@ vim.api.nvim_create_user_command("FindFiles", function()
     local layout = get_adaptive_layout(char_aspect_ratio)
     require("telescope.builtin").find_files(vim.tbl_extend("force", layout, {
         initial_mode = "insert",
-	no_ignore = true,
+	no_ignore = false,
 	hidden = true,
+        file_ignore_patterns = {
+            "%.o$", "%.obj$", "%.elf$", "%.bin$", "%.a$", "%.so$",
+            "^prebuilts/", "/prebuilts/",
+            "^build%-", "/build%-", "/build/",
+        },
     }))
 end, { nargs = 0 })
 
